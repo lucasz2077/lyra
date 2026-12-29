@@ -138,6 +138,14 @@ footer { border-top:1px solid #3b3c36 } footer .wrap { min-height:80px; justify-
 .ft-clip { translate:var(--word-x,0px) var(--word-y,0px) }
 [data-ft-at] { color:var(--lime); font-family:Georgia,"Times New Roman",serif; font-style:italic; font-weight:400; letter-spacing:-.075em; text-shadow:0 2px 15px #10101055 }
 .film-small, .k-static .hero-video { display:none }
+.mobile-film { display:none; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2; pointer-events:none }
+.mobile-painted .mobile-film { display:block }
+.mobile-scrub .hero-video { display:none }
+@media(prefers-reduced-motion:no-preference) {
+  .hero::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:0; background:radial-gradient(115px circle at var(--touch-x,50%) var(--touch-y,50%),#c6fa5038,transparent); opacity:0; transition:opacity .16s }
+  .touching .hero::after { opacity:1 }
+  .hero-content { position:relative; z-index:1 }
+}
 .hero-actions, .scene-guide { position:relative; z-index:3 }
 .cards { --fx-accent:var(--lime) }
 .btn { transition:background-color .18s, border-color .18s, box-shadow .18s }

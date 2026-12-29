@@ -20,6 +20,23 @@ let scheduled = false;
 let trackStart = 0;
 let scrollDistance = 0;
 let lastProgress = -1;
+const touchLayout = matchMedia('(pointer: coarse), (max-width: 700px)');
+let mobileFailed = false;
+let mobileMode = false;
+let filmScale = 1;
+let visibleMobileFrame = 0;
+function presentMobileFrame(frame) {
+  visibleMobileFrame = frame;
+  const matrix = window.FILMTRACK.wide.surfaces.upperGlass.m[frame];
+  word.style.transform = 'translate(' + matrix[4] * filmScale * 0.16 + 'px,' +
+    matrix[5] * filmScale * 0.16 + 'px)';
+  progressBar.style.transform = 'scaleX(' + frame / (frameCount - 1) + ')';
+  track.classList.add('mobile-painted');
+}
+const mobileFilm = createMobileFilm(stage.querySelector('.mobile-film'), presentMobileFrame, () => {
+  mobileFailed = true;
+  setSceneMode();
+});
 
 function seekToTarget() {
   if (video.readyState < HTMLMediaElement.HAVE_METADATA || video.seeking || video.error) return;
@@ -31,15 +48,19 @@ function seekToTarget() {
 
 function syncScene() {
   scheduled = false;
-  if (reducedMotion.matches || video.error) return;
+  if (reducedMotion.matches || (!mobileMode && video.error)) return;
   const progress = scrollDistance > 0
     ? Math.min(1, Math.max(0, (window.scrollY - trackStart) / scrollDistance))
     : 0;
+  targetFrame = Math.min(frameCount - 1, Math.floor(progress * frameCount));
+  if (mobileMode) {
+    mobileFilm.show(targetFrame);
+    return;
+  }
   if (progress !== lastProgress) {
     progressBar.style.transform = 'scaleX(' + progress + ')';
     lastProgress = progress;
   }
-  targetFrame = Math.min(frameCount - 1, Math.floor(progress * frameCount));
   seekToTarget();
 }
 
@@ -56,6 +77,8 @@ function measureScene() {
   scrollDistance = bounds.height - rect.height;
   // Convert the headline baseline into the coordinate system of the delivered film.
   const scale = Math.max(rect.width / 1280, rect.height / 720);
+  filmScale = scale;
+  if (mobileMode && track.classList.contains('mobile-painted')) presentMobileFrame(visibleMobileFrame);
   const anchor = baseline.getBoundingClientRect();
   const x = anchor.left - rect.left - (rect.width - 1280 * scale) / 2;
   const y = anchor.top - rect.top - (rect.height - 720 * scale) / 2;
@@ -67,11 +90,20 @@ function measureScene() {
 }
 
 function setSceneMode() {
-  const animate = !reducedMotion.matches && !video.error;
+  const useFrames = touchLayout.matches && !reducedMotion.matches && !mobileFailed;
+  if (mobileMode && !useFrames) {
+    mobileFilm.reset();
+    track.classList.remove('mobile-painted','touching');
+    word.style.transform = '';
+    lastProgress = -1;
+  }
+  mobileMode = useFrames;
+  track.classList.toggle('mobile-scrub', mobileMode);
+  const animate = !reducedMotion.matches && (mobileMode || !video.error);
   track.classList.toggle('scrubbable', animate);
   track.classList.toggle('k-static', !animate);
-  track.classList.toggle('k-media-ready', animate && video.readyState >= 2);
-  if (animate && !video.hasAttribute('src')) video.src = video.dataset.src;
+  track.classList.toggle('k-media-ready', animate && !mobileMode && video.readyState >= 2);
+  if (animate && !mobileMode && !video.hasAttribute('src')) video.src = video.dataset.src;
   measureScene();
 }
 
@@ -82,11 +114,26 @@ const sceneObserver = new ResizeObserver(measureScene);
 sceneObserver.observe(stage);
 sceneObserver.observe(track);
 reducedMotion.addEventListener('change', setSceneMode);
+touchLayout.addEventListener('change', setSceneMode);
 video.addEventListener('loadedmetadata', scheduleSync);
 video.addEventListener('loadeddata', setSceneMode);
 video.addEventListener('seeked', scheduleSync);
 video.addEventListener('error', setSceneMode);
 setSceneMode();
+
+function lightGlass(event) {
+  if (reducedMotion.matches || !event.touches.length) return;
+  const point = event.touches[0];
+  const rect = stage.getBoundingClientRect();
+  stage.style.setProperty('--touch-x', point.clientX - rect.left + 'px');
+  stage.style.setProperty('--touch-y', point.clientY - rect.top + 'px');
+  track.classList.add('touching');
+}
+function endGlassTouch() { track.classList.remove('touching'); }
+stage.addEventListener('touchstart', lightGlass, { passive:true });
+stage.addEventListener('touchmove', lightGlass, { passive:true });
+stage.addEventListener('touchend', endGlassTouch, { passive:true });
+stage.addEventListener('touchcancel', endGlassTouch, { passive:true });
 
 const reveal = new IntersectionObserver(entries => {
   for (const entry of entries) {
