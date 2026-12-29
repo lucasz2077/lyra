@@ -7,6 +7,10 @@ const track = document.querySelector('.hero-track');
 const stage = track.querySelector('.hero');
 const video = stage.querySelector('video');
 const progressBar = stage.querySelector('.scene-line i');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const baseline = stage.querySelector('.word-baseline');
+const word = stage.querySelector('.word-anchor');
+const filmLines = stage.querySelectorAll('[data-ft-at]');
 // The glass stack clip contains eight seconds of constant-rate video.
 const frameCount = 192;
 const framesPerSecond = 24;
@@ -27,6 +31,7 @@ function seekToTarget() {
 
 function syncScene() {
   scheduled = false;
+  if (reducedMotion.matches || video.error) return;
   const progress = scrollDistance > 0
     ? Math.min(1, Math.max(0, (window.scrollY - trackStart) / scrollDistance))
     : 0;
@@ -46,22 +51,67 @@ function scheduleSync() {
 
 function measureScene() {
   const bounds = track.getBoundingClientRect();
+  const rect = stage.getBoundingClientRect();
   trackStart = bounds.top + window.scrollY;
-  scrollDistance = bounds.height - stage.getBoundingClientRect().height;
+  scrollDistance = bounds.height - rect.height;
+  // Convert the headline baseline into the coordinate system of the delivered film.
+  const scale = Math.max(rect.width / 1280, rect.height / 720);
+  const anchor = baseline.getBoundingClientRect();
+  const x = anchor.left - rect.left - (rect.width - 1280 * scale) / 2;
+  const y = anchor.top - rect.top - (rect.height - 720 * scale) / 2;
+  stage.style.setProperty('--word-x', x + 'px');
+  stage.style.setProperty('--word-y', y + 'px');
+  const size = parseFloat(getComputedStyle(word).fontSize) / scale;
+  filmLines.forEach(line => { line.style.fontSize = size + 'px'; });
   scheduleSync();
 }
 
-track.classList.toggle('scrubbable', !video.error);
+function setSceneMode() {
+  const animate = !reducedMotion.matches && !video.error;
+  track.classList.toggle('scrubbable', animate);
+  track.classList.toggle('k-static', !animate);
+  track.classList.toggle('k-media-ready', animate && video.readyState >= 2);
+  if (animate && !video.hasAttribute('src')) video.src = video.dataset.src;
+  measureScene();
+}
+
 window.addEventListener('scroll', scheduleSync, { passive:true });
 window.addEventListener('pageshow', measureScene);
+window.addEventListener('resize', measureScene, { passive:true });
 const sceneObserver = new ResizeObserver(measureScene);
 sceneObserver.observe(stage);
 sceneObserver.observe(track);
+reducedMotion.addEventListener('change', setSceneMode);
 video.addEventListener('loadedmetadata', scheduleSync);
-video.addEventListener('loadeddata', scheduleSync);
-video.addEventListener('seeked', seekToTarget);
-video.addEventListener('error', () => track.classList.remove('scrubbable'));
-measureScene();
+video.addEventListener('loadeddata', setSceneMode);
+video.addEventListener('seeked', scheduleSync);
+video.addEventListener('error', setSceneMode);
+setSceneMode();
+
+const reveal = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    entry.target.classList.add('arrived');
+    reveal.unobserve(entry.target);
+  }
+}, { threshold:0.08 });
+document.querySelectorAll('.section-head, .card, .contact-grid > div').forEach(el => reveal.observe(el));
+
+const cards = document.querySelector('.cards');
+cards.addEventListener('pointerdown', event => {
+  if (event.pointerType === 'mouse' || reducedMotion.matches) return;
+  const card = event.target.closest('.card');
+  if (!card) return;
+  const rect = card.getBoundingClientRect();
+  card.style.setProperty('--fx-x', event.clientX - rect.left + 'px');
+  card.style.setProperty('--fx-y', event.clientY - rect.top + 'px');
+  card.classList.add('touch-lit');
+}, { passive:true });
+function releaseTouch() {
+  cards.querySelectorAll('.touch-lit').forEach(card => card.classList.remove('touch-lit'));
+}
+window.addEventListener('pointerup', releaseTouch, { passive:true });
+window.addEventListener('pointercancel', releaseTouch, { passive:true });
 
 for (const link of document.querySelectorAll('[data-plan]')) {
   link.addEventListener('click', () => {
@@ -81,5 +131,6 @@ form.addEventListener('formdata', (event) => {
     'Servicio de interés: ' + service.value + '.',
     project.value.trim()
   ].join('\n\n');
+  event.formData.delete('name');
   event.formData.set('text', message);
 });
