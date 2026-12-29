@@ -24,6 +24,7 @@ const touchLayout = matchMedia('(pointer: coarse), (max-width: 700px)');
 let mobileFailed = false;
 let mobileMode = false;
 let filmScale = 1;
+let narrowPortrait = false;
 let visibleMobileFrame = 0;
 function presentMobileFrame(frame) {
   visibleMobileFrame = frame;
@@ -54,7 +55,7 @@ function syncScene() {
     : 0;
   targetFrame = Math.min(frameCount - 1, Math.floor(progress * frameCount));
   if (mobileMode) {
-    mobileFilm.show(targetFrame);
+    mobileFilm.show(targetFrame, narrowPortrait);
     return;
   }
   if (progress !== lastProgress) {
@@ -73,6 +74,7 @@ function scheduleSync() {
 function measureScene() {
   const bounds = track.getBoundingClientRect();
   const rect = stage.getBoundingClientRect();
+  narrowPortrait = rect.width / rect.height <= 480 / 720;
   trackStart = bounds.top + window.scrollY;
   scrollDistance = bounds.height - rect.height;
   // Convert the headline baseline into the coordinate system of the delivered film.
