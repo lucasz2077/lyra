@@ -9,9 +9,37 @@ function createMobileFilm(canvas, onFrame, onError) {
   let direction = 1;
   let generation = 0;
   let portrait = false;
+  // Keep the compressed portrait sheets for reverse seeks. Only the small
+  // moving window in "sheets" holds decoded images.
+  const encoded = new Map();
+  let warming = 0;
+  function getPortrait(index) {
+    if (!encoded.has(index)) {
+      const url = 'portrait-frames/sheet-' + String(index).padStart(2, '0') + '.webp?v=neon1';
+      const request = fetch(url).then(response => {
+        if (!response.ok) throw Error('Sheet unavailable');
+        return response.blob();
+      }).then(blob => URL.createObjectURL(blob)).catch(error => {
+        encoded.delete(index);
+        throw error;
+      });
+      encoded.set(index, request);
+    }
+    return encoded.get(index);
+  }
+  function warmPortrait() {
+    if (!active || !portrait || painted < 0) return;
+    const here = Math.floor(target / 8);
+    for (let offset = 1; offset < 16 && warming < 3; offset++) {
+      const index = here + direction * offset;
+      if (index < 0 || index >= 16 || encoded.has(index)) continue;
+      warming++;
+      getPortrait(index).then(() => { warming--; warmPortrait(); }, () => { warming--; });
+    }
+  }
 
   function load(index) {
-    if (index < 0 || index >= 24 || sheets.has(index)) return;
+    if (index < 0 || index >= 16 || sheets.has(index)) return;
     const image = new Image();
     const entry = { image, ready:false };
     const version = generation;
@@ -32,8 +60,13 @@ function createMobileFilm(canvas, onFrame, onError) {
       if (image.decode) image.decode().then(ready, ready);
       else ready();
     };
-    const folder = portrait ? 'portrait-frames' : 'mobile-frames';
-    image.src = folder + '/sheet-' + String(index).padStart(2, '0') + '.webp';
+    if (portrait) {
+      getPortrait(index).then(url => {
+        if (version === generation && sheets.get(index) === entry) image.src = url;
+      }, image.onerror);
+    } else {
+      image.src = 'mobile-frames/sheet-' + String(index).padStart(2, '0') + '.webp?v=neon1';
+    }
   }
 
   function paint() {
@@ -55,6 +88,7 @@ function createMobileFilm(canvas, onFrame, onError) {
     onFrame(painted);
     load(index + direction);
     load(index - direction);
+    warmPortrait();
   }
 
   return {

@@ -11,8 +11,8 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const baseline = stage.querySelector('.word-baseline');
 const word = stage.querySelector('.word-anchor');
 const filmLines = stage.querySelectorAll('[data-ft-at]');
-// The glass stack clip contains eight seconds of constant-rate video.
-const frameCount = 192;
+// Match the encoded hero and mobile frame sheets.
+const frameCount = 121;
 const framesPerSecond = 24;
 let targetFrame = 0;
 let requestedFrame = -1;
