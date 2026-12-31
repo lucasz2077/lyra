@@ -177,7 +177,7 @@ footer { border-top:1px solid #3b3c36 } footer .wrap { min-height:80px; justify-
   .hero-actions .btn, .text-link, .header-btn { min-height:44px }
   .hero-actions { flex-wrap:wrap; gap:4px 14px }
 }
-@media(max-height:600px) {
+@media(max-height:600px) and (orientation:landscape), (max-height:600px) and (min-width:701px) {
   .nav-row { min-height:50px }
   .hero-content { padding-block:10px }
   h1 { font-size:clamp(40px,7.5vh,62px); margin:10px 0 }
@@ -190,4 +190,6 @@ footer { border-top:1px solid #3b3c36 } footer .wrap { min-height:80px; justify-
   .hero-track.scrubbable::after { content:none }
   .btn,.btn span { transition:none }
 }
-@media (max-aspect-ratio: 2/3) { .mobile-scrub .hero { background-image:url("hero-portrait.webp") } }
+.mobile-scrub .hero { min-height:var(--mobile-height, 100vh); min-height:var(--mobile-height, 100lvh); padding-bottom:max(0px, calc(100lvh - 100svh)) }
+.hero-track.mobile-scrub::after { height:var(--mobile-span, 400svh) }
+.mobile-scrub.portrait-film .hero { background-image:url("hero-portrait.webp") }

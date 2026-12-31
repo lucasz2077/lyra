@@ -25,6 +25,7 @@ let mobileFailed = false;
 let mobileMode = false;
 let filmScale = 1;
 let narrowPortrait = false;
+let mobileLayoutWidth = 0;
 let visibleMobileFrame = 0;
 let mobilePosition = 0;
 let lastMobileTick = 0;
@@ -85,9 +86,20 @@ function scheduleSync() {
 }
 
 function measureScene() {
+  // Safari changes the visible height mid-gesture as its toolbars collapse.
+  // Keep one coordinate system for the poster, canvas, copy and scroll range.
+  if (mobileMode && stage.clientWidth !== mobileLayoutWidth) {
+    mobileLayoutWidth = stage.clientWidth;
+    stage.style.removeProperty('--mobile-height');
+    const height = stage.getBoundingClientRect().height;
+    stage.style.setProperty('--mobile-height', height + 'px');
+    track.style.setProperty('--mobile-span', Math.min(4800, Math.max(2400, height * 4)) + 'px');
+    narrowPortrait = mobileLayoutWidth < height && mobileLayoutWidth <= 700;
+    track.classList.toggle('portrait-film', narrowPortrait);
+  }
   const bounds = track.getBoundingClientRect();
   const rect = stage.getBoundingClientRect();
-  narrowPortrait = rect.width / rect.height <= 480 / 720;
+
   trackStart = bounds.top + window.scrollY;
   scrollDistance = bounds.height - rect.height;
   // Convert the headline baseline into the coordinate system of the delivered film.
@@ -108,6 +120,10 @@ function setSceneMode() {
   const useFrames = touchLayout.matches && !reducedMotion.matches && !mobileFailed;
   if (mobileMode && !useFrames) {
     mobileFilm.reset();
+    mobileLayoutWidth = 0;
+    stage.style.removeProperty('--mobile-height');
+    track.style.removeProperty('--mobile-span');
+    track.classList.remove('portrait-film');
     track.classList.remove('mobile-painted','touching');
     word.style.transform = '';
     lastProgress = -1;
