@@ -26,6 +26,8 @@ let mobileMode = false;
 let filmScale = 1;
 let narrowPortrait = false;
 let visibleMobileFrame = 0;
+let mobilePosition = 0;
+let lastMobileTick = 0;
 function presentMobileFrame(frame) {
   visibleMobileFrame = frame;
   const matrix = window.FILMTRACK.wide.surfaces.upperGlass.m[frame];
@@ -47,7 +49,7 @@ function seekToTarget() {
   video.currentTime = targetFrame === 0 ? 0 : (targetFrame + 0.5) / framesPerSecond;
 }
 
-function syncScene() {
+function syncScene(now) {
   scheduled = false;
   if (reducedMotion.matches || (!mobileMode && video.error)) return;
   const progress = scrollDistance > 0
@@ -55,7 +57,17 @@ function syncScene() {
     : 0;
   targetFrame = Math.min(frameCount - 1, Math.floor(progress * frameCount));
   if (mobileMode) {
-    mobileFilm.show(targetFrame, narrowPortrait);
+    // Ease the first part of the drag into the camera move, in either direction.
+    const eased = progress - progress * Math.pow(1 - progress, 5);
+    const goal = eased * (frameCount - 1);
+    const dt = Math.min(32, now - lastMobileTick);
+    lastMobileTick = now;
+    const delta = goal - mobilePosition;
+    const step = Math.min(Math.abs(delta) * (1 - Math.exp(-dt / 85)), dt * 0.075);
+    mobilePosition += Math.sign(delta) * step;
+    if (Math.abs(goal - mobilePosition) < 0.08) mobilePosition = goal;
+    mobileFilm.show(Math.round(mobilePosition), narrowPortrait);
+    if (mobilePosition !== goal) scheduleSync();
     return;
   }
   if (progress !== lastProgress) {

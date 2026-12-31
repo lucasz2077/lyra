@@ -190,3 +190,4 @@ footer { border-top:1px solid #3b3c36 } footer .wrap { min-height:80px; justify-
   .hero-track.scrubbable::after { content:none }
   .btn,.btn span { transition:none }
 }
+@media (max-aspect-ratio: 2/3) { .mobile-scrub .hero { background-image:url("hero-portrait.webp") } }
