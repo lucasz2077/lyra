@@ -30,7 +30,7 @@ let mobilePosition = 0;
 let lastMobileTick = 0;
 function presentMobileFrame(frame) {
   visibleMobileFrame = frame;
-  const matrix = window.FILMTRACK.wide.surfaces.upperGlass.m[frame];
+  const matrix = window.FILMTRACK.wide.surfaces.upperGlass.m[Math.round(frame)];
   word.style.transform = 'translate(' + matrix[4] * filmScale * 0.16 + 'px,' +
     matrix[5] * filmScale * 0.16 + 'px)';
   progressBar.style.transform = 'scaleX(' + frame / (frameCount - 1) + ')';
@@ -62,12 +62,13 @@ function syncScene(now) {
     const goal = eased * (frameCount - 1);
     const dt = Math.min(32, now - lastMobileTick);
     lastMobileTick = now;
+    mobilePosition = visibleMobileFrame;
     const delta = goal - mobilePosition;
-    const step = Math.min(Math.abs(delta) * (1 - Math.exp(-dt / 85)), dt * 0.075);
+    const step = Math.min(Math.abs(delta) * (1 - Math.exp(-dt / 85)), dt * 0.036);
     mobilePosition += Math.sign(delta) * step;
     if (Math.abs(goal - mobilePosition) < 0.08) mobilePosition = goal;
-    mobileFilm.show(Math.round(mobilePosition), narrowPortrait);
-    if (mobilePosition !== goal) scheduleSync();
+    mobileFilm.show(mobilePosition, narrowPortrait);
+    if (visibleMobileFrame !== goal) scheduleSync();
     return;
   }
   if (progress !== lastProgress) {
